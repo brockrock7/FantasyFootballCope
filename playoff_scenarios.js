@@ -20,8 +20,8 @@
           masks.forEach((mask,i)=>{
             if(mask===7)return;
             const [home,away]=data.matchups[i],h=teamAbbrev(home),a=teamAbbrev(away);
-            if(home===row.team)parts.push(`${h} ${mask===1?'win':'loss'}`);
-            else if(away===row.team)parts.push(`${a} ${mask===4?'win':'loss'}`);
+            if(home===row.team)parts.unshift(`${h} ${mask===1?'win':'loss'}`);
+            else if(away===row.team)parts.unshift(`${a} ${mask===4?'win':'loss'}`);
             else parts.push(`${mask===1?h:a} win`);
           });
           const item=make('li',parts.join(' + ')||'Any results');
