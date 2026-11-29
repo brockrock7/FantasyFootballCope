@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import unittest
 from itertools import product, permutations
-from playoff_scenarios import build_scenarios, compress, status
+from playoff_scenarios import build_scenarios, compress, status, win_loss_conditions
 
 class ScenarioTests(unittest.TestCase):
     def test_compression_preserves_exact_truth_set(self):
@@ -12,6 +12,17 @@ class ScenarioTests(unittest.TestCase):
         for masks in compress(truth, 3):
             expanded.update(product(*[[v for v in range(3) if mask & (1 << v)] for mask in masks]))
         self.assertEqual(expanded, truth)
+
+    def test_hidden_ties_preserve_guarantees(self):
+        truth = {(a,b,c) for a,b,c in product(range(3), repeat=3) if a == 0 or (b != 2 and c == 1)}
+        displayed = win_loss_conditions(compress(truth, 3))
+        expanded = set()
+        for masks in displayed:
+            self.assertTrue(all(mask in (1,4,7) for mask in masks))
+            expanded.update(product(*[[v for v in range(3) if mask & (1 << v)] for mask in masks]))
+        self.assertTrue(expanded <= truth)
+        self.assertEqual({row for row in expanded if 1 not in row}, {row for row in truth if 1 not in row})
+        self.assertEqual(win_loss_conditions([[2,7]]), [])
 
     def test_weekly_paths_and_empty_states(self):
         records = {name: dict(wins=wins, ties=0, games=9) for name,wins in zip('ABCD',[5,5,4,4])}

@@ -40,6 +40,18 @@ def compress(outcomes, count):
     return sorted(terms, key=lambda term: sum(mask != 7 for mask in term))
 
 
+def win_loss_conditions(terms):
+    """Hide tie-dependent paths, retaining all-outcome guarantees for omitted games."""
+    result = set()
+    for term in terms:
+        choices = [[7] if mask == 7 else [bit for bit in (1, 4) if mask & bit] for mask in term]
+        result.update(product(*choices))
+    # Removing tie branches can leave duplicate/subsumed alternatives.
+    return [list(term) for term in sorted(result) if not any(
+        other != term and all(a == 7 or a == b for a, b in zip(other, term))
+        for other in result)]
+
+
 def build_scenarios(records, matchups, week, completed_week, season_end, spots, divisions=None):
     result = dict(week=week, matchups=matchups, teams=[], already=[], note='')
     if week > season_end or completed_week >= season_end:
@@ -69,6 +81,8 @@ def build_scenarios(records, matchups, week, completed_week, season_end, spots, 
                 possibilities[team, kind].add(outcomes)
     for (team, kind), outcomes in sorted(possibilities.items()):
         if outcomes:
-            result['teams'].append(dict(team=team, kind=kind, conditions=compress(outcomes, len(matchups))))
-    result['note'] = 'Guaranteed record-based scenarios; ties count as half a win. Tiebreak-dependent paths and some remaining-schedule combinations may be unresolved. Live leads are provisional, not clinches. Refreshes with dashboard updates.'
+            conditions = win_loss_conditions(compress(outcomes, len(matchups)))
+            if conditions:
+                result['teams'].append(dict(team=team, kind=kind, conditions=conditions))
+    result['note'] = 'Win/loss paths shown; ties remain in the calculations. Guaranteed record-based scenarios. Tiebreak-dependent paths and some remaining-schedule combinations may be unresolved. Refreshes with dashboard updates.'
     return result
