@@ -75,16 +75,29 @@ class LeagueRankingTests(unittest.TestCase):
         by_team = {row["team"]: row for row in results}
         # Independently calculated 30/30/10/10/20 scores. Beta has fewer total
         # points than Alpha but a higher PPG and therefore the full PPG components.
-        self.assertEqual(by_team["Alpha"]["score"], 52.05)
+        self.assertEqual(by_team["Alpha"]["score"], 55.0)
         self.assertEqual(by_team["Beta"]["score"], 35.0)
-        self.assertEqual(by_team["Gamma"]["score"], 62.5)
+        self.assertEqual(by_team["Gamma"]["score"], 65.0)
         self.assertEqual(by_team["Beta"]["overall_points_score"], 1.0)
         self.assertEqual(by_team["Beta"]["recent_points_score"], 1.0)
-        self.assertEqual(by_team["Alpha"]["recent_wins"], 1)
+        self.assertEqual(by_team["Alpha"]["recent_wins"], 2)
         self.assertEqual(by_team["Alpha"]["recent_losses"], 1)
         self.assertEqual(by_team["Alpha"]["recent_ties"], 1)
         self.assertEqual(by_team["Beta"]["recent_games"], 2)
         self.assertEqual(by_team["Alpha"]["elo_raw"], 1.0)  # Excludes W5.
+
+    def test_recent_window_uses_exactly_four_games(self):
+        rank = self.power_function()
+        rank.__globals__["completed"] = pd.concat([
+            rank.__globals__["completed"],
+            pd.DataFrame([{"team": "Alpha", "week": 5, "score": 200, "actual": 0}]),
+        ], ignore_index=True)
+        alpha = next(row for row in rank(5) if row["team"] == "Alpha")
+        self.assertEqual(alpha["recent_games"], 4)
+        self.assertEqual(alpha["recent_ppg"], 155)
+        self.assertEqual(alpha["recent_wins"], 1)
+        self.assertEqual(alpha["recent_losses"], 2)
+        self.assertEqual(alpha["recent_ties"], 1)
 
     def test_historical_rankings_ignore_future_games(self):
         results = {row["team"]: row for row in self.power_function()(2)}

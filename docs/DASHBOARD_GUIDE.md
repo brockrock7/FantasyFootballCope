@@ -38,11 +38,18 @@ The playoff position is the projected seed, separate from ESPN rank. The divider
 
 Ranks teams after each completed week and for the current season. The score is a 0–100 weighted sum:
 
-$$\mathrm{Power}=100\left(0.30R+0.30R_3+0.10P+0.10P_3+0.20Q\right)$$
+$$\mathrm{Power}=100\left(0.30R+0.30R_4+0.10P+0.10P_4+0.20Q\right)$$
 
-Here $R$ is overall win percentage, $R_3$ is win percentage over the last three completed games, $P$ is min-max normalized season PPG, $P_3$ is min-max normalized PPG over those recent games, and $Q$ is min-max normalized quality rating. Ties count as half a win. The custom quality rating credits wins over above-average scoring opponents, penalizes losses to below-average scoring opponents, and weights each result by the opponent's record entering that week. It is an Elo-style quality measure, not a conventional Elo rating. The chart shows rank history; the table shows the selected week's rank and score, with a colored dot beside the team acronym instead of a separate color column.
+Here $R$ is overall win percentage, $R_4$ is win percentage over the last four completed games (or all completed games when fewer than four are available), $P$ is min-max normalized season PPG, $P_4$ is min-max normalized PPG over those recent games, and $Q$ is min-max normalized quality rating. Ties count as half a win. The custom quality rating credits wins over above-average scoring opponents, penalizes losses to below-average scoring opponents, and weights each result by the opponent's record entering that week. It is an Elo-style quality measure, not a conventional Elo rating. The chart shows rank history; the table shows the selected week's rank and score, with a colored dot beside the team acronym instead of a separate color column.
 
-#### Playoff Bracket
+#### Playoffs
+
+Below the brackets, **Live clinch/elimination scenarios** lists sufficient combinations of this week's matchup wins, losses, and ties, grouped by team and berth/elimination outcome. Numbered alternatives are separated by OR; conditions within a line use +. Completed records are the baseline, never provisional live standings. All current-week matchup outcomes are enumerated and equivalent conditions combined without introducing false scenarios.
+
+A team is guaranteed a berth when too few rivals can catch its record even after winning every remaining week, or it strictly clinches an automatic division berth. Division promotions are conservatively accounted for when bounding wildcard seeds. Elimination requires enough rivals already strictly ahead of its maximum possible final record and no possible automatic division berth. Ties count as half a win; unresolved final tiebreakers are never assumed won or lost. These are sufficient, conservative scenarios, not an exhaustive schedule-aware solver: additional paths can exist because remaining opponents cannot all win simultaneously. Missing/mismatched schedules or unsupported division settings show an unavailable message. Already-decided teams are listed separately. Postseason weeks have no new regular-season scenarios.
+
+Live score snapshots are polled every minute and label currently satisfied conditions **On track if scores hold**, with the snapshot timestamp. This does not mean a team has clinched or been eliminated. The underlying scenarios update with scheduled dashboard builds; failed polls retain the dated previous snapshot.
+
 
 Projects playoff seeds from the current standings and uses in-progress regular-season scores when available. ESPN settings supply the playoff team count, divisions, seeding rule, matchup periods, round dates, and tier type. The display draws the winner bracket, including byes, and a consolation bracket or ladder where ESPN's format indicates one. This supports common variations such as different playoff sizes and divisional seeding; an unusual custom tier format may require a format-specific adjustment.
 

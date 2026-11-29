@@ -23,6 +23,7 @@ import pandas as pd
 from espn_api.football import League
 from scoring_model import merge_scoring_history, participated_week, player_progress, player_score_model, sample_team_scores, score_density, central_score_interval
 from trade_calculator import build_trade_calculator
+from playoff_scenarios import build_scenarios
 
 LEAGUE_ID = 509033444
 YEAR = 2026
@@ -1799,7 +1800,7 @@ def _build_payload(league):
         }
         overall_points = {name: float(rows["score"].sum()) if not rows.empty else 0.0 for name, rows in team_rows.items()}
         overall_ppg = {name: float(rows["score"].mean()) if not rows.empty else 0.0 for name, rows in team_rows.items()}
-        recent_rows = {name: rows.tail(3) for name, rows in team_rows.items()}
+        recent_rows = {name: rows.tail(4) for name, rows in team_rows.items()}
         recent_points = {name: float(rows["score"].sum()) if not rows.empty else 0.0 for name, rows in recent_rows.items()}
         recent_ppg = {name: float(rows["score"].mean()) if not rows.empty else 0.0 for name, rows in recent_rows.items()}
         elo_raw = {name: sum(value for game_week, value in quality_by_week[name].items() if game_week <= through_week)
@@ -2047,6 +2048,7 @@ def _build_payload(league):
         "power_rankings": power_rankings, "power_history": power_history,
         "quality_rankings": quality_rankings,
         "playoff_teams": playoff_teams, "playoff_team_count": playoff_team_count,
+        "playoff_scenarios": build_scenarios(team_records, [[m["home_team"], m["away_team"]] for m in live_preview_matchups], current_week, completed_week, regular_season_count, playoff_team_count, division_by_team if schedule_meta.get("division_count", 0) > 1 else None),
         "consolation_teams": consolation_teams,
         "playoff_rounds": schedule_meta["playoff_rounds"],
         "playoff_tier_type": schedule_meta.get("playoff_tier_type", ""),
@@ -2123,10 +2125,10 @@ def _html(payload):
 <button class="tab active" data-tab="league" role="tab" aria-selected="true">League Stats</button><button class="tab" data-tab="live" role="tab" aria-selected="false">Matchup stats</button><button class="tab" data-tab="team" role="tab" aria-selected="false">Team Stats</button><button class="tab" data-tab="luck" role="tab" aria-selected="false">Luck Stats</button><button class="tab" data-tab="trades" role="tab" aria-selected="false">Trades</button><button class="tab" data-tab="leaderboard" role="tab" aria-selected="false">Leaderboard</button></nav>
 
 <section class="panel active" id="panel-league" role="tabpanel">
-<div class="subtabs" role="tablist" aria-label="League statistics"><button class="subtab league-subtab active" type="button" data-league-view="standings" aria-selected="true">Standings</button><button class="subtab league-subtab" type="button" data-league-view="power" aria-selected="false">Power Rankings</button><button class="subtab league-subtab" type="button" data-league-view="playoffs" aria-selected="false">Playoff Bracket</button></div>
+<div class="subtabs" role="tablist" aria-label="League statistics"><button class="subtab league-subtab active" type="button" data-league-view="standings" aria-selected="true">Standings</button><button class="subtab league-subtab" type="button" data-league-view="power" aria-selected="false">Power Rankings</button><button class="subtab league-subtab" type="button" data-league-view="playoffs" aria-selected="false">Playoffs</button></div>
 <section class="league-view active" id="league-view-standings"><article class="card"><h2>League Standings</h2><p>Completed regular-season record, points for, points against, and point differential. Points columns use a red-to-green scale centered on the league average.</p><p class="clinch-legend">Team markers: x clinched playoff berth · y clinched division · z clinched first-round bye · e eliminated. Markers follow common NFL standings shorthand.</p><div class="scroll"><table id="standingsTable"></table></div></article></section>
-<section class="league-view" id="league-view-power"><article class="card"><h2>Power Rankings</h2><p class="model-details">Score weights: 30% overall record, 30% record in the last 3 games, 10% overall points per game, 10% points per game in the last 3 games, and 20% quality Elo. Quality Elo rewards wins over above-average scoring opponents, penalizes losses to below-average scoring opponents, stays neutral for easy wins and quality losses, and slightly favors opponents with better records entering that game.</p><div class="chartbox"><canvas id="powerHistoryChart"></canvas></div><div id="powerHighlight" class="power-highlight">Hover over or click a line to highlight a team.</div><div class="toolbar"><span>Week:</span><div id="powerWeeks" class="team-buttons" aria-label="Choose power ranking week"></div></div><div class="scroll"><table id="powerTable"></table></div></article></section>
-<section class="league-view" id="league-view-playoffs"><article class="card"><h2>Playoff Bracket If the Season Ended Today</h2><p id="playoffBracketNote">Projected seeds use current standings, including live regular-season scores when available.</p><h3>Winners Bracket</h3><div id="playoffBracket" class="bracket-scroll"></div><h3 id="consolationBracketHeading">Consolation Ladder</h3><div id="consolationBracket" class="bracket-scroll"></div></article></section>
+<section class="league-view" id="league-view-power"><article class="card"><h2>Power Rankings</h2><p class="model-details">Score weights: 30% overall record, 30% record in the last 4 games, 10% overall points per game, 10% points per game in the last 4 games, and 20% quality Elo. Quality Elo rewards wins over above-average scoring opponents, penalizes losses to below-average scoring opponents, stays neutral for easy wins and quality losses, and slightly favors opponents with better records entering that game.</p><div class="chartbox"><canvas id="powerHistoryChart"></canvas></div><div id="powerHighlight" class="power-highlight">Hover over or click a line to highlight a team.</div><div class="toolbar"><span>Week:</span><div id="powerWeeks" class="team-buttons" aria-label="Choose power ranking week"></div></div><div class="scroll"><table id="powerTable"></table></div></article></section>
+<section class="league-view" id="league-view-playoffs"><article class="card"><h2>Playoff Bracket If the Season Ended Today</h2><p id="playoffBracketNote">Projected seeds use current standings, including live regular-season scores when available.</p><h3>Winners Bracket</h3><div id="playoffBracket" class="bracket-scroll"></div><h3 id="consolationBracketHeading">Consolation Ladder</h3><div id="consolationBracket" class="bracket-scroll"></div></article><article class="card"><h2>Live clinch/elimination scenarios</h2><div id="playoffScenarios" aria-live="polite"></div></article></section>
 </section>
 
 <section class="panel" id="panel-team" role="tabpanel">
@@ -2530,6 +2532,7 @@ const suggestedTab=document.querySelector('[data-trades-view="suggestions"]');
 let lastSuggestedTap=-Infinity;
 suggestedTab.addEventListener('click',event=>{const now=event.timeStamp,doubleTap=event.isTrusted&&now-lastSuggestedTap<500;lastSuggestedTap=event.isTrusted?now:-Infinity;suggestedTrades.enter(doubleTap?'real':'decoy');});
 suggestedTab.addEventListener('dblclick',()=>suggestedTrades.enter('real'));
+__PLAYOFF_SCENARIOS_JS__
 __DASHBOARD_STATE__
 __DASHBOARD_MOBILE_JS__
 </script></body></html>'''.replace("__DATA__", data).replace(
@@ -2537,7 +2540,7 @@ __DASHBOARD_MOBILE_JS__
         "__DASHBOARD_MOBILE_CSS__", (ROOT / "dashboard_mobile.css").read_text(encoding="utf-8")).replace(
         "__DASHBOARD_MOBILE_JS__", (ROOT / "dashboard_mobile.js").read_text(encoding="utf-8")).replace(
         "__TRADE_CALCULATOR_CSS__", (ROOT / "trade_calculator.css").read_text(encoding="utf-8")).replace(
-        "__TRADE_CALCULATOR_JS__", (ROOT / "trade_calculator.js").read_text(encoding="utf-8")).replace("__SUGGESTED_TRADES_JS__", (ROOT / "suggested_trades.js").read_text(encoding="utf-8"))
+        "__TRADE_CALCULATOR_JS__", (ROOT / "trade_calculator.js").read_text(encoding="utf-8")).replace("__PLAYOFF_SCENARIOS_JS__", (ROOT / "playoff_scenarios.js").read_text(encoding="utf-8")).replace("__SUGGESTED_TRADES_JS__", (ROOT / "suggested_trades.js").read_text(encoding="utf-8"))
 
 
 def main():
